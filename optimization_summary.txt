@@ -1,0 +1,65 @@
+SYNTHETIC DATA - computer generated, not real survey responses
+
+Sample size: 200 | Likert points: 5 | Seed: 42
+Iterations run: 2000 | Best found at: 1942
+Best objective score: 51.649936
+Loadings in range: 12/38 | Paths in range: 2/12 | Failed reliability criteria: 0
+
+MISSED TARGETS (distance from range):
+  loading GRSE1: 0.9288 (0.0098)
+  loading GRSE2: 0.6797 (0.0107)
+  loading GRSE4: 0.6783 (0.0093)
+  loading GTD1: 0.9219 (0.0029)
+  loading GTD2: 0.6155 (0.0445)
+  loading GTD3: 0.9296 (0.0106)
+  loading GTD4: 0.6585 (0.0015)
+  loading GPMA1: 0.9093 (0.0007)
+  loading GPMA2: 0.7010 (0.0320)
+  loading GPMA3: 0.9063 (0.0037)
+  loading GPMA4: 0.6560 (0.0040)
+  loading EEP1: 0.9206 (0.0016)
+  loading EEP2: 0.6444 (0.0156)
+  loading EEP3: 0.9196 (0.0006)
+  loading EEP4: 0.6591 (0.0009)
+  loading EEP5: 0.9231 (0.0041)
+  loading EPO2: 0.6719 (0.0029)
+  loading EPO5: 0.9214 (0.0024)
+  loading EPE1: 0.9092 (0.0008)
+  loading EPE2: 0.6780 (0.0090)
+  loading EPE4: 0.6560 (0.0040)
+  loading OS3: 0.9213 (0.0023)
+  loading OS4: 0.6445 (0.0155)
+  loading OS7: 0.9092 (0.0008)
+  loading OS8: 0.6726 (0.0036)
+  loading OS9: 0.9041 (0.0059)
+  path GRSE -> EPE: 0.7056 (0.0066)
+  path GTD -> EPO: 0.6903 (0.0097)
+  path GTD -> EPE: 0.7703 (0.0013)
+  path GPMA -> EPO: 0.7041 (0.0159)
+  path GPMA -> EPE: 0.7317 (0.0083)
+  path GRC -> EPO: 0.7915 (0.0185)
+  path GRC -> EPE: 0.7209 (0.0091)
+  path EEP -> EPO: 0.8301 (0.0099)
+  path EEP -> EPE: 0.7339 (0.0049)
+  path EPE -> OS: 0.7941 (0.0051)
+  Possible causes: Likert discretization, small sample, too few iterations,
+  or incompatible ranges.
+
+PATHS WHOSE BOOTSTRAP 95% INTERVAL INCLUDES ZERO (trust this over t/p):
+  GRSE -> EPO, GRSE -> EPE, GTD -> EPO, GTD -> EPE, GPMA -> EPO, GPMA -> EPE
+
+FEASIBILITY:
+  EPO: with uncorrelated predictors R2 would be 2.81 (>1 is impossible). With equal predictor correlations r, R2<=1 needs r <= -0.163.
+  EPE: with uncorrelated predictors R2 would be 2.65 (>1 is impossible). With equal predictor correlations r, R2<=1 needs r <= -0.156.
+  OS: R2<=1 needs corr(EPO,EPE) <= -0.102.
+  Positive definiteness needs r > -0.250, so r must be in (-0.250, -0.163).
+  Smallest eigenvalue of the implied 8x8 construct correlation matrix: 0.032 (nearly singular). Continuous data can reach all targets; Likert rounding adds noise that may make them unreachable.
+  CONCLUSION: the path targets are IMPOSSIBLE with non-negative predictor correlations. They are reachable only with negatively correlated predictors (suppression).
+
+LIMITATIONS:
+  - Parameters were tuned until the estimates matched chosen targets. The results
+    are evidence of nothing about any organization, person or theory.
+  - Bootstrap p-values describe this constructed file only; they are not inference.
+  - Noise is whitened, so the data are not a random sample from a population.
+  - Negative predictor correlations are forced by the targets.
+  - PLS (Mode A) estimates are composite based; no consistent-PLS correction.

@@ -1,0 +1,8 @@
+.venv
+.idea
+*.xlsx
+*.xml
+*.csv
+*.iml
+__pycache__
+output
