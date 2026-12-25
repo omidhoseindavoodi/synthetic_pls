@@ -1,6 +1,5 @@
 """Synthetic data generator and feasibility checks."""
 import numpy as np
-from scipy.stats import norm
 import config as cfg
 
 NAMES = list(cfg.CONSTRUCTS)
@@ -16,61 +15,62 @@ class Infeasible(ValueError):
     pass
 
 
-def target_correlations():
+def target_correlations() -> np.ndarray:
     """8x8 construct correlation matrix that implies the range-midpoint paths."""
     k = len(cfg.EXOGENOUS)
-    R = np.full((k, k), cfg.EXO_CORRELATION)
-    np.fill_diagonal(R, 1)
-    B = np.zeros((8, 8))  # B[target, source]
-    for (s, t), r in cfg.PATH_TARGETS.items():
-        B[NAMES.index(t), NAMES.index(s)] = np.mean(r)
-    C = np.eye(8)
-    C[:k, :k] = R
+    exo = np.full((k, k), cfg.EXO_CORRELATION)
+    np.fill_diagonal(exo, 1)
+    betas = np.zeros((8, 8))  # betas[target, source]
+    for (s, t), limits in cfg.PATH_TARGETS.items():
+        betas[NAMES.index(t), NAMES.index(s)] = np.mean(limits)
+    matrix = np.eye(8)
+    matrix[:k, :k] = exo
     o, e, y = (NAMES.index(c) for c in ("EPO", "EPE", "OS"))
     for t in (o, e):
-        C[t, :k] = C[:k, t] = R @ B[t, :k]
-    C[o, e] = C[e, o] = cfg.EPO_EPE_CORRELATION
-    C[y, :y] = C[:y, y] = B[y, :y] @ C[:y, :y]
-    if np.linalg.eigvalsh(C).min() <= 0:
+        matrix[t, :k] = matrix[:k, t] = exo @ betas[t, :k]
+    matrix[o, e] = matrix[e, o] = cfg.EPO_EPE_CORRELATION
+    matrix[y, :y] = matrix[:y, y] = betas[y, :y] @ matrix[:y, :y]
+    if np.linalg.eigvalsh(matrix).min() <= 0:
         raise Infeasible("target construct correlation matrix is not positive definite; "
                          "adjust EXO_CORRELATION / EPO_EPE_CORRELATION in config.py")
-    return C
+    return matrix
 
 
-def nearest_correlation(C, floor=1e-4):
-    vals, vecs = np.linalg.eigh(C)
+def nearest_correlation(matrix: np.ndarray, floor: float = 1e-4) -> np.ndarray:
+    vals, vecs = np.linalg.eigh(matrix)
     if vals.min() >= floor:
-        return C
-    C = (vecs * np.maximum(vals, floor)) @ vecs.T
-    d = np.sqrt(np.diag(C))
-    return C / np.outer(d, d)
+        return matrix
+    repaired = (vecs * np.maximum(vals, floor)) @ vecs.T
+    d = np.sqrt(np.diag(repaired))
+    return repaired / np.outer(d, d)
 
 
-def error_factor(lam):
-    """A with AA' = error covariance: diagonal 1-lam^2 and orthogonal to the block composite."""
-    P = np.eye(len(lam)) - np.outer(lam, lam) / (lam @ lam)
-    S = np.diag(1 - lam**2)
+def error_factor(lam: np.ndarray) -> np.ndarray:
+    """F with FF' = error covariance: diagonal 1-lam^2 and orthogonal to the block composite."""
+    projector = np.eye(len(lam)) - np.outer(lam, lam) / (lam @ lam)
+    cov = np.diag(1 - lam**2)
     for _ in range(100):
-        S = P @ S @ P
-        np.fill_diagonal(S, 1 - lam**2)
-        vals, vecs = np.linalg.eigh(S)
-        S = (vecs * np.maximum(vals, 0)) @ vecs.T
-    vals, vecs = np.linalg.eigh(P @ S @ P)
+        cov = projector @ cov @ projector
+        np.fill_diagonal(cov, 1 - lam**2)
+        vals, vecs = np.linalg.eigh(cov)
+        cov = (vecs * np.maximum(vals, 0)) @ vecs.T
+    vals, vecs = np.linalg.eigh(projector @ cov @ projector)
     return vecs * np.sqrt(np.maximum(vals, 0))
 
 
-def base_noise(n, seed):
+def base_noise(n: int, seed: int) -> np.ndarray:
     """Fixed random draws, whitened (when n allows) so sampling noise does not move estimates."""
     k = len(NAMES) + len(ITEMS)
-    A = np.random.default_rng(seed).standard_normal((n, k))
+    noise = np.random.default_rng(seed).standard_normal((n, k))
     if n > k + 1:
-        A -= A.mean(0)
-        L = np.linalg.cholesky(np.cov(A, rowvar=False))
-        A = np.linalg.solve(L, A.T).T
-    return A
+        noise -= noise.mean(0)
+        lower = np.linalg.cholesky(np.cov(noise, rowvar=False))
+        noise = np.linalg.solve(lower, noise.T).T
+    return noise
 
 
-def generate(noise, loadings, corr, likert):
+def generate(noise: np.ndarray, loadings: np.ndarray, corr: np.ndarray,
+             likert: int) -> np.ndarray:
     """Correlated construct scores -> indicators (loading + error) -> Likert categories."""
     scores = noise[:, :8] @ np.linalg.cholesky(nearest_correlation(corr)).T
     cont = np.empty((len(noise), len(ITEMS)))
@@ -93,14 +93,14 @@ def feasibility():
         sq, total = np.sum(b**2), b.sum()
         limit = (1 - sq) / (total**2 - sq)
         bounds.append(limit)
-        lines.append(f"{t}: with uncorrelated predictors R2 would be {sq:.2f} (>1 is impossible). "
-                     f"With equal predictor correlations r, R2<=1 needs r <= {limit:.3f}.")
+        lines.append(f"{t}: with uncorrelated predictors R2 would be {float(sq):.2f} (>1 is impossible). "
+                     f"With equal predictor correlations r, R2<=1 needs r <= {float(limit):.3f}.")
     b4, b5 = cfg.PATH_TARGETS[("EPO", "OS")][0], cfg.PATH_TARGETS[("EPE", "OS")][0]
     rho = (1 - b4**2 - b5**2) / (2 * b4 * b5)
-    lines.append(f"OS: R2<=1 needs corr(EPO,EPE) <= {rho:.3f}.")
-    lines.append(f"Positive definiteness needs r > -0.250, so r must be in (-0.250, {min(bounds):.3f}].")
+    lines.append(f"OS: R2<=1 needs corr(EPO,EPE) <= {float(rho):.3f}.")
+    lines.append(f"Positive definiteness needs r > -0.250, so r must be in (-0.250, {float(min(bounds)):.3f}].")
     low = np.linalg.eigvalsh(target_correlations()).min()
-    lines.append(f"Smallest eigenvalue of the implied 8x8 construct correlation matrix: {low:.3f} "
+    lines.append(f"Smallest eigenvalue of the implied 8x8 construct correlation matrix: {float(low):.3f} "
                  "(nearly singular). Continuous data can reach all targets; Likert rounding adds "
                  "noise that may make them unreachable.")
     lines.append("CONCLUSION: the path targets are IMPOSSIBLE with non-negative predictor correlations. "

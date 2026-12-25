@@ -1,7 +1,10 @@
 """Run with: python -m unittest -v"""
+import importlib
+import importlib.util
 import unittest
 
 import numpy as np
+import pandas as pd
 
 import config as cfg
 import main
@@ -23,11 +26,12 @@ class Tests(unittest.TestCase):
         self.assertTrue(set(np.unique(self.data)) <= {1, 2, 3, 4, 5})
 
     def test_loadings_and_paths_against_direct_calculation(self):
-        X, Y = pls.standardize(self.data), self.res["scores"]
+        items, scores = pls.standardize(self.data), self.res["scores"]
         for j, c in enumerate(sim.NAMES):
             for i in sim.BLOCKS[c]:
-                self.assertAlmostEqual(self.res["loadings"][i], np.corrcoef(X[:, i], Y[:, j])[0, 1])
-        ols = np.linalg.lstsq(Y[:, [5, 6]], Y[:, 7], rcond=None)[0]
+                expected = np.corrcoef(items[:, i], scores[:, j])[0, 1]
+                self.assertAlmostEqual(self.res["loadings"][i], expected)
+        ols = np.linalg.lstsq(scores[:, [5, 6]], scores[:, 7], rcond=None)[0]
         np.testing.assert_allclose(ols, [self.res["paths"][("EPO", "OS")],
                                          self.res["paths"][("EPE", "OS")]])
 
@@ -40,35 +44,35 @@ class Tests(unittest.TestCase):
 
     def test_continuous_construction_reaches_every_target(self):
         """Without Likert rounding, the targets are mathematically reachable."""
-        S = self.noise[:, :8] @ np.linalg.cholesky(sim.target_correlations()).T
-        X = np.empty((200, 38))
+        scores = self.noise[:, :8] @ np.linalg.cholesky(sim.target_correlations()).T
+        data = np.empty((200, 38))
         for j, c in enumerate(sim.NAMES):
             idx = sim.BLOCKS[c]
             lam = self.load[idx]
-            X[:, idx] = np.outer(S[:, j], lam) + \
-                self.noise[:, [8 + i for i in idx]] @ sim.error_factor(lam).T
-        res = main.evaluate(X)
-        self.assertEqual(res["missed"], 0)
+            errors = self.noise[:, [8 + i for i in idx]] @ sim.error_factor(lam).T
+            data[:, idx] = np.outer(scores[:, j], lam) + errors
+        res = main.evaluate(data, self.load, sim.target_correlations())
+        self.assertEqual(res.missed, 0)
 
     def test_cross_check_with_plspm(self):
-        try:
-            import pandas as pd
-            from plspm.config import Config, Structure
-            from plspm.mode import Mode
-            from plspm.plspm import Plspm
-            from plspm.scheme import Scheme
-        except ImportError:
+        if importlib.util.find_spec("plspm") is None:
             self.skipTest("plspm not installed (optional)")
-        st = Structure()
-        for t in ("EPO", "EPE"):
-            st.add_path(cfg.EXOGENOUS, [t])
-        st.add_path(["EPO", "EPE"], ["OS"])
-        conf = Config(st.path(), scaled=True)
+        # loaded by name because plspm is optional and not in requirements.txt
+        config = importlib.import_module("plspm.config")
+        mode = importlib.import_module("plspm.mode").Mode
+        scheme = importlib.import_module("plspm.scheme").Scheme
+        estimator = importlib.import_module("plspm.plspm").Plspm
+
+        structure = config.Structure()
+        for target in ("EPO", "EPE"):
+            structure.add_path(cfg.EXOGENOUS, [target])
+        structure.add_path(["EPO", "EPE"], ["OS"])
+        model = config.Config(structure.path(), scaled=True)
         for c, idx in sim.BLOCKS.items():
-            from plspm.config import MV
-            conf.add_lv(c, Mode.A, *[MV(sim.ITEMS[i]) for i in idx])
-        other = Plspm(pd.DataFrame(pls.standardize(self.data.astype(float)), columns=sim.ITEMS), conf, Scheme.PATH,
-                      iterations=300, tolerance=1e-9)
+            model.add_lv(c, mode.A, *[config.MV(sim.ITEMS[i]) for i in idx])
+
+        frame = pd.DataFrame(pls.standardize(self.data.astype(float)), columns=sim.ITEMS)
+        other = estimator(frame, model, scheme.PATH, iterations=300, tolerance=1e-9)
         loads = other.outer_model().loc[sim.ITEMS, "loading"].to_numpy()
         # construct signs are arbitrary in PLS; plspm may flip a whole block, so compare magnitudes
         np.testing.assert_allclose(np.abs(loads), np.abs(self.res["loadings"]), atol=1e-3)
