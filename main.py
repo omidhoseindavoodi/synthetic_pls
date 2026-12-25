@@ -53,8 +53,7 @@ def evaluate(data: np.ndarray, load: np.ndarray, corr: np.ndarray) -> Candidate:
                          + max(0.70 - r["Alpha"], 0) + max(r["AVE"] - r["CR"], 0))
     # squared range violations (scaled) plus a small pull toward range midpoints
     violation = sum(float(d) ** 2 for d in load_d + path_d) + penalty ** 2
-    mid = [float(v) - sum(cfg.LOADING_TARGETS[i]) / 2 for i, v in zip(sim.ITEMS, loadings)]
-    mid += [float(paths[p]) - sum(cfg.PATH_TARGETS[p]) / 2 for p in sim.PATHS]
+    mid = [float(paths[p]) - sum(cfg.PATH_TARGETS[p]) / 2 for p in sim.PATHS]
     objective = 1e4 * violation + sum(m ** 2 for m in mid)
 
     return Candidate(data=data, loadings=loadings, paths=paths, r2=res["r2"], vif=res["vif"],
@@ -68,7 +67,8 @@ def optimize(n: int, likert: int, seed: int, max_iter: int) -> Candidate:
     noise = sim.base_noise(n, seed)
     rng = np.random.default_rng(seed + 1)
     goal_c = sim.target_correlations()
-    goal_l = np.array([sum(cfg.LOADING_TARGETS[i]) / 2 for i in sim.ITEMS])
+    goal_l = np.array([float(np.clip(cfg.LOADING_START, *cfg.LOADING_TARGETS[i]))
+                       for i in sim.ITEMS])
 
     def attempt(load_par: np.ndarray, corr_par: np.ndarray) -> Candidate:
         data = sim.generate(noise, load_par, corr_par, likert)

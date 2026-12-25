@@ -10,11 +10,12 @@ OUTPUT_DIR = "output"
 CONSTRUCTS = {"GRSE": 4, "GTD": 4, "GPMA": 4, "GRC": 3, "EEP": 5, "EPO": 5, "EPE": 4, "OS": 9}
 EXOGENOUS = ["GRSE", "GTD", "GPMA", "GRC", "EEP"]
 
-# Outer-loading target ranges. Default: alternating high/low within each construct.
-HIGH, LOW = (0.910, 0.919), (0.660, 0.669)
-LOADING_TARGETS = {f"{c}{i}": (HIGH if i % 2 else LOW)
+# Outer-loading target range: every indicator may take any value in this interval.
+LOADING_RANGE = (0.660, 0.910)
+LOADING_START = 0.86  # optimizer aims here; higher values mean less rounding noise
+LOADING_TARGETS = {f"{c}{i}": LOADING_RANGE
                    for c, n in CONSTRUCTS.items() for i in range(1, n + 1)}
-# Override single indicators here, e.g. LOADING_TARGETS["OS2"] = HIGH
+# Override single indicators here, e.g. LOADING_TARGETS["OS2"] = (0.700, 0.800)
 
 PATH_TARGETS = {
     ("GRSE", "EPO"): (0.660, 0.669), ("GRSE", "EPE"): (0.690, 0.699),
